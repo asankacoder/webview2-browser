@@ -1,13 +1,23 @@
 #include "Browser.h"
 #include <shobjidl.h>
 #include <string>
+#include <algorithm>
 
 Browser::Browser() {}
 
 Browser::~Browser() {
-    if (m_webviewController) {
-        m_webviewController->Close();
+    for (auto& tab : m_tabs) {
+        if (tab->webviewController) {
+            tab->webviewController->Close();
+        }
+        if (tab->tabButton) {
+            DestroyWindow(tab->tabButton);
+        }
+        if (tab->closeButton) {
+            DestroyWindow(tab->closeButton);
+        }
     }
+    m_tabs.clear();
 }
 
 bool Browser::Initialize(HINSTANCE hInstance) {
@@ -51,11 +61,27 @@ bool Browser::Initialize(HINSTANCE hInstance) {
 }
 
 void Browser::CreateControls(HWND hwnd) {
+    // Create tab bar window
+    m_tabBarWindow = CreateWindowW(
+        L"STATIC", L"",
+        WS_CHILD | WS_VISIBLE,
+        0, 0, 0, TAB_BAR_HEIGHT,
+        hwnd, nullptr, nullptr, nullptr
+    );
+
+    // Create new tab button - make it a child of the main window, not the tab bar
+    m_newTabButton = CreateWindowW(
+        L"BUTTON", L"+",
+        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        MARGIN, 3, 30, TAB_HEIGHT,
+        hwnd, (HMENU)ID_NEWTAB, nullptr, nullptr
+    );
+
     // Create back button
     m_backButton = CreateWindowW(
         L"BUTTON", L"Back",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-        MARGIN, MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT,
+        MARGIN, TAB_BAR_HEIGHT + MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT,
         hwnd, (HMENU)ID_BACK, nullptr, nullptr
     );
 
@@ -63,7 +89,7 @@ void Browser::CreateControls(HWND hwnd) {
     m_forwardButton = CreateWindowW(
         L"BUTTON", L"Forward",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-        MARGIN + BUTTON_WIDTH + MARGIN, MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT,
+        MARGIN + BUTTON_WIDTH + MARGIN, TAB_BAR_HEIGHT + MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT,
         hwnd, (HMENU)ID_FORWARD, nullptr, nullptr
     );
 
@@ -71,7 +97,7 @@ void Browser::CreateControls(HWND hwnd) {
     m_refreshButton = CreateWindowW(
         L"BUTTON", L"Refresh",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-        MARGIN + (BUTTON_WIDTH + MARGIN) * 2, MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT,
+        MARGIN + (BUTTON_WIDTH + MARGIN) * 2, TAB_BAR_HEIGHT + MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT,
         hwnd, (HMENU)ID_REFRESH, nullptr, nullptr
     );
 
@@ -79,7 +105,7 @@ void Browser::CreateControls(HWND hwnd) {
     m_addressBar = CreateWindowW(
         L"EDIT", L"https://www.bing.com",
         WS_CHILD | WS_VISIBLE | WS_BORDER | ES_LEFT | ES_AUTOHSCROLL,
-        MARGIN + (BUTTON_WIDTH + MARGIN) * 3, MARGIN, 600, BUTTON_HEIGHT,
+        MARGIN + (BUTTON_WIDTH + MARGIN) * 3, TAB_BAR_HEIGHT + MARGIN, 600, BUTTON_HEIGHT,
         hwnd, (HMENU)ID_ADDRESSBAR, nullptr, nullptr
     );
 
@@ -87,7 +113,7 @@ void Browser::CreateControls(HWND hwnd) {
     m_goButton = CreateWindowW(
         L"BUTTON", L"Go",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | BS_DEFPUSHBUTTON,
-        MARGIN + (BUTTON_WIDTH + MARGIN) * 3 + 600 + MARGIN, MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT,
+        MARGIN + (BUTTON_WIDTH + MARGIN) * 3 + 600 + MARGIN, TAB_BAR_HEIGHT + MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT,
         hwnd, (HMENU)ID_GO, nullptr, nullptr
     );
 
@@ -101,6 +127,7 @@ void Browser::CreateControls(HWND hwnd) {
     SendMessage(m_refreshButton, WM_SETFONT, (WPARAM)hFont, TRUE);
     SendMessage(m_addressBar, WM_SETFONT, (WPARAM)hFont, TRUE);
     SendMessage(m_goButton, WM_SETFONT, (WPARAM)hFont, TRUE);
+    SendMessage(m_newTabButton, WM_SETFONT, (WPARAM)hFont, TRUE);
 }
 
 void Browser::ResizeControls() {
@@ -112,28 +139,34 @@ void Browser::ResizeControls() {
     int width = rc.right - rc.left;
     int height = rc.bottom - rc.top;
 
+    // Resize tab bar
+    SetWindowPos(m_tabBarWindow, nullptr, 0, 0, width, TAB_BAR_HEIGHT, SWP_NOZORDER);
+
     // Resize address bar to fill available space
     int addressBarWidth = width - (MARGIN + (BUTTON_WIDTH + MARGIN) * 4 + MARGIN);
     if (addressBarWidth < 200) addressBarWidth = 200;
 
     SetWindowPos(m_addressBar, nullptr,
-        MARGIN + (BUTTON_WIDTH + MARGIN) * 3, MARGIN,
+        MARGIN + (BUTTON_WIDTH + MARGIN) * 3, TAB_BAR_HEIGHT + MARGIN,
         addressBarWidth, BUTTON_HEIGHT,
         SWP_NOZORDER);
 
     SetWindowPos(m_goButton, nullptr,
-        MARGIN + (BUTTON_WIDTH + MARGIN) * 3 + addressBarWidth + MARGIN, MARGIN,
+        MARGIN + (BUTTON_WIDTH + MARGIN) * 3 + addressBarWidth + MARGIN, TAB_BAR_HEIGHT + MARGIN,
         BUTTON_WIDTH, BUTTON_HEIGHT,
         SWP_NOZORDER);
 
-    // Resize WebView
-    if (m_webviewController) {
-        RECT bounds;
-        bounds.left = 0;
-        bounds.top = TOOLBAR_HEIGHT;
-        bounds.right = width;
-        bounds.bottom = height;
-        m_webviewController->put_Bounds(bounds);
+    // Resize current tab's WebView
+    if (!m_tabs.empty() && m_currentTabIndex < m_tabs.size()) {
+        auto& currentTab = m_tabs[m_currentTabIndex];
+        if (currentTab->webviewController) {
+            RECT bounds;
+            bounds.left = 0;
+            bounds.top = TAB_BAR_HEIGHT + TOOLBAR_HEIGHT;
+            bounds.right = width;
+            bounds.bottom = height;
+            currentTab->webviewController->put_Bounds(bounds);
+        }
     }
 }
 
@@ -148,39 +181,11 @@ HRESULT Browser::InitializeWebView() {
                     return result;
                 }
 
-                // Create WebView2 controller
-                env->CreateCoreWebView2Controller(m_hwnd,
-                    Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-                        [this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
-                            if (FAILED(result)) {
-                                MessageBoxW(m_hwnd, L"Failed to create WebView2 controller", L"Error", MB_OK | MB_ICONERROR);
-                                return result;
-                            }
+                m_webviewEnvironment = env;
 
-                            m_webviewController = controller;
-                            m_webviewController->get_CoreWebView2(&m_webview);
+                // Create first tab
+                CreateNewTab(L"https://www.bing.com");
 
-                            // Resize WebView to fit the window
-                            ResizeControls();
-
-                            // Register event handlers
-                            EventRegistrationToken token;
-                            m_webview->add_NavigationCompleted(
-                                Callback<ICoreWebView2NavigationCompletedEventHandler>(
-                                    [this](ICoreWebView2* sender, ICoreWebView2NavigationCompletedEventArgs* args) -> HRESULT {
-                                        wil::unique_cotaskmem_string uri;
-                                        sender->get_Source(&uri);
-                                        if (uri.get()) {
-                                            SetWindowTextW(m_addressBar, uri.get());
-                                        }
-                                        return S_OK;
-                                    }).Get(), &token);
-
-                            // Navigate to initial URL
-                            m_webview->Navigate(L"https://www.bing.com");
-
-                            return S_OK;
-                        }).Get());
                 return S_OK;
             }).Get());
 
@@ -198,41 +203,256 @@ void Browser::NavigateToURL() {
         urlStr = L"https://" + urlStr;
     }
 
-    if (m_webview) {
-        m_webview->Navigate(urlStr.c_str());
+    if (!m_tabs.empty() && m_currentTabIndex < m_tabs.size()) {
+        auto& currentTab = m_tabs[m_currentTabIndex];
+        if (currentTab->webview) {
+            currentTab->webview->Navigate(urlStr.c_str());
+        }
     }
 }
 
 void Browser::GoBack() {
-    if (m_webview) {
-        BOOL canGoBack = FALSE;
-        m_webview->get_CanGoBack(&canGoBack);
-        if (canGoBack) {
-            m_webview->GoBack();
+    if (!m_tabs.empty() && m_currentTabIndex < m_tabs.size()) {
+        auto& currentTab = m_tabs[m_currentTabIndex];
+        if (currentTab->webview) {
+            BOOL canGoBack = FALSE;
+            currentTab->webview->get_CanGoBack(&canGoBack);
+            if (canGoBack) {
+                currentTab->webview->GoBack();
+            }
         }
     }
 }
 
 void Browser::GoForward() {
-    if (m_webview) {
-        BOOL canGoForward = FALSE;
-        m_webview->get_CanGoForward(&canGoForward);
-        if (canGoForward) {
-            m_webview->GoForward();
+    if (!m_tabs.empty() && m_currentTabIndex < m_tabs.size()) {
+        auto& currentTab = m_tabs[m_currentTabIndex];
+        if (currentTab->webview) {
+            BOOL canGoForward = FALSE;
+            currentTab->webview->get_CanGoForward(&canGoForward);
+            if (canGoForward) {
+                currentTab->webview->GoForward();
+            }
         }
     }
 }
 
 void Browser::Refresh() {
-    if (m_webview) {
-        m_webview->Reload();
+    if (!m_tabs.empty() && m_currentTabIndex < m_tabs.size()) {
+        auto& currentTab = m_tabs[m_currentTabIndex];
+        if (currentTab->webview) {
+            currentTab->webview->Reload();
+        }
     }
 }
 
 void Browser::Navigate(const std::wstring& url) {
-    if (m_webview) {
-        m_webview->Navigate(url.c_str());
+    if (!m_tabs.empty() && m_currentTabIndex < m_tabs.size()) {
+        auto& currentTab = m_tabs[m_currentTabIndex];
+        if (currentTab->webview) {
+            currentTab->webview->Navigate(url.c_str());
+        }
     }
+}
+
+void Browser::CreateNewTab(const std::wstring& url) {
+    auto tab = std::make_shared<Tab>();
+    tab->url = url;
+    tab->title = L"New Tab";
+
+    m_tabs.push_back(tab);
+    size_t tabIndex = m_tabs.size() - 1;
+
+    UpdateTabBar();
+    CreateWebViewForTab(tab);
+    SwitchToTab(tabIndex);
+}
+
+void Browser::SwitchToTab(size_t index) {
+    if (index >= m_tabs.size()) return;
+
+    // Hide current tab's webview
+    if (!m_tabs.empty() && m_currentTabIndex < m_tabs.size()) {
+        auto& oldTab = m_tabs[m_currentTabIndex];
+        if (oldTab->webviewController) {
+            oldTab->webviewController->put_IsVisible(FALSE);
+        }
+    }
+
+    // Show new tab's webview
+    m_currentTabIndex = index;
+    auto& newTab = m_tabs[m_currentTabIndex];
+    if (newTab->webviewController) {
+        newTab->webviewController->put_IsVisible(TRUE);
+        ResizeControls();
+    }
+
+    // Update address bar
+    if (newTab->webview) {
+        wil::unique_cotaskmem_string uri;
+        newTab->webview->get_Source(&uri);
+        if (uri.get()) {
+            SetWindowTextW(m_addressBar, uri.get());
+        }
+    }
+
+    UpdateTabBar();
+}
+
+void Browser::CloseTab(size_t index) {
+    if (index >= m_tabs.size() || m_tabs.size() == 1) {
+        // Don't close the last tab
+        return;
+    }
+
+    auto& tab = m_tabs[index];
+
+    // Unregister event handler
+    if (tab->webview) {
+        tab->webview->remove_NavigationCompleted(tab->navigationToken);
+    }
+
+    // Close webview controller
+    if (tab->webviewController) {
+        tab->webviewController->Close();
+    }
+
+    // Destroy tab buttons
+    if (tab->tabButton) {
+        DestroyWindow(tab->tabButton);
+    }
+    if (tab->closeButton) {
+        DestroyWindow(tab->closeButton);
+    }
+
+    // Remove tab from vector
+    m_tabs.erase(m_tabs.begin() + index);
+
+    // Adjust current tab index
+    if (m_currentTabIndex >= m_tabs.size()) {
+        m_currentTabIndex = m_tabs.size() - 1;
+    }
+
+    UpdateTabBar();
+    SwitchToTab(m_currentTabIndex);
+}
+
+void Browser::UpdateTabBar() {
+    // Destroy existing tab buttons
+    for (auto& tab : m_tabs) {
+        if (tab->tabButton) {
+            DestroyWindow(tab->tabButton);
+            tab->tabButton = nullptr;
+        }
+        if (tab->closeButton) {
+            DestroyWindow(tab->closeButton);
+            tab->closeButton = nullptr;
+        }
+    }
+
+    // Create tab buttons
+    int xPos = 40; // Start after new tab button
+    for (size_t i = 0; i < m_tabs.size(); i++) {
+        auto& tab = m_tabs[i];
+
+        // Create tab button - make it a child of the main window
+        DWORD style = WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON;
+        if (i == m_currentTabIndex) {
+            style |= BS_DEFPUSHBUTTON;
+        }
+
+        tab->tabButton = CreateWindowW(
+            L"BUTTON", tab->title.c_str(),
+            style,
+            xPos, 3, TAB_WIDTH - CLOSE_BUTTON_SIZE - 5, TAB_HEIGHT,
+            m_hwnd, (HMENU)(ID_TAB_BASE + i), nullptr, nullptr
+        );
+
+        // Create close button for tab - also child of main window
+        tab->closeButton = CreateWindowW(
+            L"BUTTON", L"X",
+            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            xPos + TAB_WIDTH - CLOSE_BUTTON_SIZE - 5, 3, CLOSE_BUTTON_SIZE, TAB_HEIGHT,
+            m_hwnd, (HMENU)(ID_CLOSE_TAB_BASE + i), nullptr, nullptr
+        );
+
+        // Set font
+        HFONT hFont = CreateFontW(14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+            DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+        SendMessage(tab->tabButton, WM_SETFONT, (WPARAM)hFont, TRUE);
+        SendMessage(tab->closeButton, WM_SETFONT, (WPARAM)hFont, TRUE);
+
+        xPos += TAB_WIDTH + MARGIN;
+    }
+
+    InvalidateRect(m_tabBarWindow, nullptr, TRUE);
+}
+
+HRESULT Browser::CreateWebViewForTab(std::shared_ptr<Tab> tab) {
+    if (!m_webviewEnvironment) {
+        return E_FAIL;
+    }
+
+    m_webviewEnvironment->CreateCoreWebView2Controller(m_hwnd,
+        Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+            [this, tab](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
+                if (FAILED(result)) {
+                    MessageBoxW(m_hwnd, L"Failed to create WebView2 controller", L"Error", MB_OK | MB_ICONERROR);
+                    return result;
+                }
+
+                tab->webviewController = controller;
+                tab->webviewController->get_CoreWebView2(&tab->webview);
+
+                // Set bounds
+                RECT rc;
+                GetClientRect(m_hwnd, &rc);
+                RECT bounds;
+                bounds.left = 0;
+                bounds.top = TAB_BAR_HEIGHT + TOOLBAR_HEIGHT;
+                bounds.right = rc.right;
+                bounds.bottom = rc.bottom;
+                tab->webviewController->put_Bounds(bounds);
+
+                // Register event handler
+                tab->webview->add_NavigationCompleted(
+                    Callback<ICoreWebView2NavigationCompletedEventHandler>(
+                        [this, tab](ICoreWebView2* sender, ICoreWebView2NavigationCompletedEventArgs* args) -> HRESULT {
+                            wil::unique_cotaskmem_string uri;
+                            sender->get_Source(&uri);
+                            if (uri.get()) {
+                                tab->url = uri.get();
+
+                                // Update address bar if this is the current tab
+                                for (size_t i = 0; i < m_tabs.size(); i++) {
+                                    if (m_tabs[i] == tab && i == m_currentTabIndex) {
+                                        SetWindowTextW(m_addressBar, uri.get());
+                                        break;
+                                    }
+                                }
+
+                                // Update tab title (simplified - just use domain)
+                                wil::unique_cotaskmem_string title;
+                                sender->get_DocumentTitle(&title);
+                                if (title.get() && wcslen(title.get()) > 0) {
+                                    tab->title = title.get();
+                                    if (tab->title.length() > 20) {
+                                        tab->title = tab->title.substr(0, 17) + L"...";
+                                    }
+                                    UpdateTabBar();
+                                }
+                            }
+                            return S_OK;
+                        }).Get(), &tab->navigationToken);
+
+                // Navigate to URL
+                tab->webview->Navigate(tab->url.c_str());
+
+                return S_OK;
+            }).Get());
+
+    return S_OK;
 }
 
 LRESULT CALLBACK Browser::WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -266,12 +486,29 @@ LRESULT CALLBACK Browser::WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             case ID_REFRESH:
                 browser->Refresh();
                 return 0;
+            case ID_NEWTAB:
+                browser->CreateNewTab(L"https://www.bing.com");
+                return 0;
             case ID_ADDRESSBAR:
                 if (HIWORD(wParam) == EN_SETFOCUS) {
                     // Select all text when address bar gets focus
                     SendMessage(browser->m_addressBar, EM_SETSEL, 0, -1);
                 }
                 return 0;
+            default:
+                // Check if it's a tab button
+                if (LOWORD(wParam) >= ID_TAB_BASE && LOWORD(wParam) < ID_TAB_BASE + 100) {
+                    size_t tabIndex = LOWORD(wParam) - ID_TAB_BASE;
+                    browser->SwitchToTab(tabIndex);
+                    return 0;
+                }
+                // Check if it's a close tab button
+                if (LOWORD(wParam) >= ID_CLOSE_TAB_BASE && LOWORD(wParam) < ID_CLOSE_TAB_BASE + 100) {
+                    size_t tabIndex = LOWORD(wParam) - ID_CLOSE_TAB_BASE;
+                    browser->CloseTab(tabIndex);
+                    return 0;
+                }
+                break;
             }
             break;
 
