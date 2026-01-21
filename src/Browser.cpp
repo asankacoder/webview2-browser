@@ -61,20 +61,21 @@ bool Browser::Initialize(HINSTANCE hInstance) {
 }
 
 void Browser::CreateControls(HWND hwnd) {
-    // Create tab bar window
-    m_tabBarWindow = CreateWindowW(
-        L"STATIC", L"",
-        WS_CHILD | WS_VISIBLE,
-        0, 0, 0, TAB_BAR_HEIGHT,
-        hwnd, nullptr, nullptr, nullptr
-    );
-
-    // Create new tab button - make it a child of the main window, not the tab bar
+    // Create new tab button first (so it's created before tab bar)
     m_newTabButton = CreateWindowW(
         L"BUTTON", L"+",
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         MARGIN, 3, 30, TAB_HEIGHT,
         hwnd, (HMENU)ID_NEWTAB, nullptr, nullptr
+    );
+
+    // Create tab bar window with transparent extended style
+    m_tabBarWindow = CreateWindowExW(
+        WS_EX_TRANSPARENT,
+        L"STATIC", L"",
+        WS_CHILD | WS_VISIBLE,
+        0, 0, 0, TAB_BAR_HEIGHT,
+        hwnd, nullptr, nullptr, nullptr
     );
 
     // Create back button
