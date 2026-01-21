@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cmake --preset:*)",
+      "Bash(./vcpkg/vcpkg install:*)",
+      "Bash(%comspec% /k \"C:\\\\Program Files\\\\Microsoft Visual Studio\\\\2022\\\\Professional\\\\VC\\\\Auxiliary\\\\Build\\\\vcvars64.bat\")",
+      "Bash(cmd.exe /c '\"\"C:\\\\Program Files\\\\Microsoft Visual Studio\\\\2022\\\\Professional\\\\VC\\\\Auxiliary\\\\Build\\\\vcvars64.bat\"\" && cmake --preset x64-debug-clang -DCMAKE_TOOLCHAIN_FILE=D:/vWorker/yahoo/vcpkg/scripts/buildsystems/vcpkg.cmake')",
+      "Bash(cmake --build:*)",
+      "Bash(D:/codes/build/yahoo/x64-debug-clang/webview2_browser.exe)",
+      "Bash(cmd.exe /c \"D:\\\\codes\\\\build\\\\yahoo\\\\x64-debug-clang\\\\webview2_browser.exe\")",
+      "Bash(D:/codes/tools/ninja.exe -t clean)",
+      "Bash(cmd.exe /c \"start D:\\\\codes\\\\build\\\\yahoo\\\\x64-debug-clang\\\\webview2_browser.exe\")",
+      "Bash(gh --version:*)",
+      "Bash(gh auth:*)",
+      "Bash(git init:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}

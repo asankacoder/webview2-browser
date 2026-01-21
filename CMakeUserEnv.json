@@ -1,0 +1,16 @@
+{
+    "version": 4,
+    "configurePresets": [
+        {
+            "name": "windows_user_environment",
+            "hidden": true,
+            "environment": {
+                "CLANG_PATH": "D:/codes/install/llvm/x64-release-clang/bin",
+                "BUILD_PATH": "D:/codes/build",
+                "DEPLOY_PATH": "D:/codes/install",
+                "MAKE_PROGRAM": "D:/codes/tools/ninja.exe",
+                "MT_PROGRAM": "mt.exe"
+            }
+        }
+    ]
+}

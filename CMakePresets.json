@@ -1,0 +1,118 @@
+{
+  "version": 4,
+  "include": ["CMakeUserEnv.json"],
+
+  "configurePresets": [
+    {
+      "name": "base_config",
+      "hidden": true,
+      "binaryDir": "$env{BUILD_PATH}/${sourceDirName}/${presetName}",
+      "installDir": "$env{DEPLOY_PATH}/${sourceDirName}/${presetName}",
+      "generator": "Ninja",
+      "toolchainFile": "${sourceDir}/vcpkg/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": {
+          "type": "BOOLEAN",
+          "value": "ON"
+        },
+        "CONFIG_NAME": {
+          "type": "STRING",
+          "value": "${presetName}"
+        },
+        "CMAKE_MAKE_PROGRAM": "$env{MAKE_PROGRAM}",
+        "CMAKE_MT": "$env{MT_PROGRAM}"
+      }
+    },
+    {
+      "name": "qt6_base",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "C:/Qt/6.7.3/msvc2022_64",
+        "Qt6_DIR": "C:/Qt/6.7.3/msvc2022_64/lib/cmake/Qt6"
+      }
+    },
+    {
+      "name": "clang_base",
+      "hidden": true,
+      "inherits": "base_config",
+      "cacheVariables": {
+        "CMAKE_LINKER_TYPE": "LLD",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/vcpkg/installed/x64-windows",
+        "COMPILER": {
+          "type": "STRING",
+          "value": "clang"
+        }
+      }
+    },
+    {
+      "name": "msvc_base",
+      "hidden": true,
+      "inherits": ["base_config", "qt6_base"],
+      "cacheVariables": {
+        "COMPILER": {
+          "type": "STRING",
+          "value": "msvc"
+        }
+      }
+    },
+    {
+      "name": "clangcl",
+      "hidden": true,
+      "inherits": ["windows_user_environment", "clang_base", "qt6_base"],
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "$env{CLANG_PATH}/clang-cl.exe",
+        "CMAKE_CXX_COMPILER": "$env{CLANG_PATH}/clang-cl.exe"
+      }
+    },
+    {
+      "name": "x64-debug-clang",
+      "displayName": "x64-debug-clang",
+      "inherits": ["clangcl"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "x64-release-clang",
+      "displayName": "x64-release-clang",
+      "inherits": ["clangcl"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "x64-debug-msvc",
+      "displayName": "x64-debug-msvc",
+      "inherits": ["windows_user_environment", "msvc_base"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "x64-release-msvc",
+      "displayName": "x64-release-msvc",
+      "inherits": ["windows_user_environment", "msvc_base"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "configurePreset": "x64-debug-clang",
+      "name": "x64-debug-clang"
+    },
+    {
+      "configurePreset": "x64-release-clang",
+      "name": "x64-release-clang"
+    },
+    {
+      "configurePreset": "x64-debug-msvc",
+      "name": "x64-debug-msvc"
+    },
+    {
+      "configurePreset": "x64-release-msvc",
+      "name": "x64-release-msvc"
+    }
+  ]
+}

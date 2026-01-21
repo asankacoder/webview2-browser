@@ -1,0 +1,289 @@
+{
+    "version": 4,
+    "include": ["CMakeUserEnv.json"],
+
+    "configurePresets": [
+        {
+            "name": "base_config",
+            "hidden": true,
+            "binaryDir": "$env{CMAKE_BUILD_PATH}/${sourceDirName}/${presetName}",
+            "installDir": "$env{CMAKE_DEPLOY_PATH}/${sourceDirName}/${presetName}",
+            "generator": "Ninja",
+            "cacheVariables": {
+                "CMAKE_EXPORT_COMPILE_COMMANDS": {
+                    "type": "BOOLEAN",
+                    "value": "ON"
+                },
+                "CONFIG_NAME": {
+                    "type": "STRING",
+                    "value": "${presetName}"
+                }
+            }
+        },
+        {
+            "name": "clang_base",
+            "hidden": true,
+            "inherits": "base_config",
+            "cacheVariables": {
+                "CMAKE_LINKER_TYPE": "LLD",
+                "COMPILER": {
+                    "type": "STRING",
+                    "value": "clang"
+                } 
+            }
+        },
+        {
+            "name": "clangcl",
+            "hidden": true,
+            "inherits": ["windows_user_environment","clang_base"],
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "$env{CLANG_PATH}/clang-cl.exe",
+                "CMAKE_CXX_COMPILER": "$env{CLANG_PATH}/clang-cl.exe",
+                "SP_WITH_APMODULE": true,
+                "SP_WITH_ODBC": true
+            }
+        },
+        {
+            "name": "x64-debug-clang",
+            "displayName": "x64-debug-clang",
+            "inherits": ["clangcl"],
+            
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "x64-debug-clang-webinterface",
+            "displayName": "x64-debug-clang-webinterface",
+            "inherits": ["clangcl"],
+            
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "SP_BUILD_WEBINTERFACE": true
+            }
+        },
+        {
+            "name": "x64-debug-clang-linux-webinterface",
+            "displayName": "x64-debug-clang-linux-webinterface",
+            "inherits": ["clang"],
+            
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "SP_BUILD_WEBINTERFACE": true
+            }
+        },
+        {
+            "name": "x64-debug-clang-linux-cross",
+            "displayName": "x64-debug-clang-linux-cross",
+            "inherits": ["clangcl"],
+            
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "$env{CLANG_PATH}/clang.exe",
+                "CMAKE_CXX_COMPILER": "$env{CLANG_PATH}/clang++.exe",
+                "SP_WITH_APMODULE": true,
+                "SP_WITH_ODBC": true,
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_SYSTEM_NAME": "Linux",
+                "CMAKE_SYSTEM_PROCESSOR": "x64",
+                "CMAKE_SYSROOT": "C:/dev/linux_sysroot",
+                "CMAKE_FIND_ROOT_PATH_MODE_PROGRAM": "NEVER",
+                "CMAKE_FIND_ROOT_PATH_MODE_LIBRARY": "ONLY",
+                "CMAKE_FIND_ROOT_PATH_MODE_INCLUDE": "ONLY"     
+            }
+        },
+        {
+            "name": "x64-release-clang",
+            "displayName": "x64-release-clang",
+            "inherits": ["clangcl"],
+
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {
+            "name": "x64-relwithdebinfo-clang",
+            "displayName": "x64-relwithdebinfo-clang",
+            "inherits": ["clangcl"],
+
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+            }
+        },
+        {
+            "name": "clang",
+            "hidden": true,
+            "inherits": ["linux_user_environment","clang_base"],
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "clang-18",
+                "CMAKE_CXX_COMPILER": "clang++-18",
+                "SP_WITH_APMODULE": true,
+                "SP_WITH_ODBC": false,
+                "COMPILER": {
+                    "type": "STRING",
+                    "value": "clang-linux"
+                } 
+            }
+        },
+        {
+            "name": "x64-debug-clang-linux",
+            "displayName": "x64-debug-clang-linux",
+            "inherits": [ "clang"],
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "x64-release-clang-linux",
+            "displayName": "x64-release-clang-linux",
+            "inherits": ["clang"],
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {
+            "name": "x64-relwithdebinfo-clang-linux",
+            "displayName": "x64-relwithdebinfo-clang-linux",
+            "inherits": ["clang"],
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+            }
+        },
+        {
+            "name": "x64-debug-clang-linux-asan",
+            "displayName": "x64-debug-clang-linux-asan",
+            "inherits": ["clang"],
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_C_FLAGS": "-fsanitize=address -fno-omit-frame-pointer -g",
+                "CMAKE_CXX_FLAGS": "-fsanitize=address -fno-omit-frame-pointer -g",
+                "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address",
+                "CMAKE_SHARED_LINKER_FLAGS": "-fsanitize=address",
+                "ASAN_OPTIONS": "detect_odr_violation=0:detect_leaks=1:abort_on_error=1:halt_on_error=0:fast_unwind_on_malloc=0"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "configurePreset": "x64-debug-clang-linux",
+            "name": "x64-debug-clang-linux"
+        },
+        {
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "configurePreset": "x64-release-clang-linux",
+            "name": "x64-release-clang-linux"
+        },
+        {
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "configurePreset": "x64-relwithdebinfo-clang-linux",
+            "name": "x64-relwithdebinfo-clang-linux"
+        },
+        {
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "configurePreset": "x64-debug-clang-linux-asan",
+            "name": "x64-debug-clang-linux-asan"
+        },
+        {
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "configurePreset": "x64-debug-clang",
+            "name": "x64-debug-clang"
+        },
+        {
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "configurePreset": "x64-debug-clang-linux-cross",
+            "name": "x64-debug-clang-linux-cross"
+        },
+        {
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "configurePreset": "x64-release-clang",
+            "name": "x64-release-clang"
+        },
+        {
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "configurePreset": "x64-relwithdebinfo-clang",
+            "name": "x64-relwithdebinfo-clang"
+        }
+    ]
+}

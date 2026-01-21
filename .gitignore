@@ -1,0 +1,53 @@
+# Build directories
+build/
+out/
+
+# CMake generated files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+CTestTestfile.cmake
+_deps/
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.vcxproj
+*.vcxproj.filters
+*.sln
+
+# Compiled Object files
+*.o
+*.obj
+*.pch
+
+# Executables
+*.exe
+*.out
+*.app
+
+# Libraries
+*.lib
+*.a
+*.dll
+*.so
+*.dylib
+
+# Cache
+.cache/
+
+# vcpkg
+vcpkg_installed/
+.vcpkg-root
+
+# Other
+*.log
+*.tlog
+*.idb
+*.pdb
+*.ilk
